@@ -1,4 +1,4 @@
-import { Flame } from 'lucide-react'
+import { Flame, Volume2, VolumeX } from 'lucide-react'
 
 type HeaderProps = {
   streak: number
@@ -6,6 +6,13 @@ type HeaderProps = {
   onHome: () => void
   onSignIn: () => void
   signedIn: boolean
+  muted: boolean
+  onToggleMute: () => void
+}
+
+type SoundToggleProps = {
+  muted: boolean
+  onToggle: () => void
 }
 
 export function LogoMark({ className = 'size-6' }: { className?: string }) {
@@ -17,7 +24,30 @@ export function LogoMark({ className = 'size-6' }: { className?: string }) {
   )
 }
 
-export function Header({ streak, rating, onHome, onSignIn, signedIn }: HeaderProps) {
+export function SoundToggle({ muted, onToggle }: SoundToggleProps) {
+  const Icon = muted ? VolumeX : Volume2
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-label={muted ? 'Turn sound on' : 'Turn sound off'}
+      aria-pressed={!muted}
+      className="flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-strong hover:text-foreground active:scale-[0.98]"
+    >
+      <Icon className="size-4" aria-hidden="true" />
+    </button>
+  )
+}
+
+export function Header({
+  streak,
+  rating,
+  onHome,
+  onSignIn,
+  signedIn,
+  muted,
+  onToggleMute,
+}: HeaderProps) {
   return (
     <header className="relative z-10 mx-auto flex h-16 w-full max-w-5xl items-center justify-between px-5 sm:px-8">
       <button
@@ -44,6 +74,7 @@ export function Header({ streak, rating, onHome, onSignIn, signedIn }: HeaderPro
             <span className="text-foreground">{rating}</span>
           </span>
         </div>
+        <SoundToggle muted={muted} onToggle={onToggleMute} />
         <button
           type="button"
           onClick={onSignIn}

@@ -121,7 +121,7 @@ export function AuthDialog({ open, userEmail, onClose, onAuthenticated }: AuthDi
         </button>
 
         <h2 id="auth-title" className="pr-10 text-2xl font-semibold tracking-display">
-          {userEmail ? 'Your account' : mode === 'sign-in' ? 'Welcome back' : 'Create account'}
+          {userEmail ? 'Your account' : mode === 'sign-in' ? 'Welcome back' : 'Sign up'}
         </h2>
 
         {userEmail ? (
@@ -169,7 +169,7 @@ export function AuthDialog({ open, userEmail, onClose, onAuthenticated }: AuthDi
                 disabled={isSubmitting}
                 className="mt-2 flex h-12 w-full items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground shadow-[0_10px_40px_-10px_rgba(122,184,255,0.45)] transition-all hover:shadow-[0_14px_50px_-8px_rgba(122,184,255,0.6)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {isSubmitting ? 'Please wait…' : mode === 'sign-in' ? 'Sign in' : 'Create account'}
+                {isSubmitting ? 'Please wait…' : mode === 'sign-in' ? 'Sign in' : 'Sign up'}
               </button>
             </form>
 
@@ -184,7 +184,7 @@ export function AuthDialog({ open, userEmail, onClose, onAuthenticated }: AuthDi
                 }}
                 className="font-medium text-foreground underline-offset-4 hover:underline"
               >
-                {mode === 'sign-in' ? 'Create account' : 'Sign in'}
+                {mode === 'sign-in' ? 'Sign up' : 'Sign in'}
               </button>
             </p>
           </>

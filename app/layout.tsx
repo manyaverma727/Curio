@@ -17,6 +17,7 @@ export const metadata: Metadata = {
   description:
     'Curio is a calm, addictive daily puzzle. Three puzzles a day, thirty seconds each. Think fast. Play sharp.',
   generator: 'v0.app',
+  manifest: '/manifest.json',
   icons: {
     icon: [
       { url: '/icon-light-32x32.png', media: '(prefers-color-scheme: light)' },

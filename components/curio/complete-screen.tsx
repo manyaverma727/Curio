@@ -11,6 +11,7 @@ type CompleteScreenProps = {
   rating: number
   delta: number
   streak: number
+  score: number
   onShare: (text: string) => void
   onSignIn: () => void
   signedIn: boolean
@@ -45,6 +46,7 @@ export function CompleteScreen({
   rating,
   delta,
   streak,
+  score,
   onShare,
   onSignIn,
   signedIn,
@@ -58,8 +60,8 @@ export function CompleteScreen({
   const headline = solved === 3 ? 'Flawless.' : solved === 2 ? 'Nicely done.' : solved === 1 ? 'Good start.' : 'Tomorrow’s yours.'
 
   function share() {
-    const strip = results.map((r) => (r.correct ? '🟦' : '🟥')).join(' ')
-    const text = `Curio · Daily 3\n${strip}\n${solved}/3 in ${formatTime(totalSeconds)}\nRating ${rating} (${delta >= 0 ? '+' : ''}${delta})`
+    const grid = results.map((result) => (result.correct ? '🟦' : '⬛')).join('')
+    const text = `curio. #001 • ${score} pts\n⚡ ${grid}\nhttps://curioplay.vercel.app`
     onShare(text)
   }
 
@@ -133,7 +135,7 @@ export function CompleteScreen({
             onClick={onSignIn}
             className="flex h-12 items-center justify-center rounded-full text-sm font-medium text-muted-foreground transition-colors hover:bg-surface-strong hover:text-foreground active:scale-[0.98]"
           >
-            {signedIn ? 'Account' : 'Sign in to save your score'}
+            {signedIn ? 'Account' : 'Save your score & streak'}
           </button>
           <button
             type="button"

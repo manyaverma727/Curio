@@ -2,40 +2,58 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
-import { DAILY_PUZZLES, PUZZLE_SECONDS, type PuzzleResult } from '@/lib/curio-data'
+import { PUZZLE_SECONDS, type Puzzle, type PuzzleResult, type SprintProgress } from '@/lib/curio-data'
 import { cn } from '@/lib/utils'
 import { FeedbackSheet } from './feedback-sheet'
+import { SoundToggle } from './header'
+import { playGameSound, vibrateOnAnswer } from '@/lib/game-feedback'
+import { recordPuzzleAnswer } from '@/lib/puzzle-stats'
 
 const KEYS = ['A', 'B', 'C', 'D'] as const
 
 type PlayScreenProps = {
+  puzzles: Puzzle[]
+  initialProgress: SprintProgress
+  muted: boolean
+  onToggleMute: () => void
+  onProgress: (progress: SprintProgress) => void
   onExit: () => void
   onComplete: (results: PuzzleResult[]) => void
 }
 
-export function PlayScreen({ onExit, onComplete }: PlayScreenProps) {
-  const [index, setIndex] = useState(0)
-  const [results, setResults] = useState<PuzzleResult[]>([])
-  const [selected, setSelected] = useState<number | null>(null)
-  const [timedOut, setTimedOut] = useState(false)
-  const [remaining, setRemaining] = useState(PUZZLE_SECONDS)
+export function PlayScreen({
+  puzzles,
+  initialProgress,
+  muted,
+  onToggleMute,
+  onProgress,
+  onExit,
+  onComplete,
+}: PlayScreenProps) {
+  const [index, setIndex] = useState(initialProgress.index)
+  const [results, setResults] = useState(initialProgress.results)
+  const [selected, setSelected] = useState<number | null>(initialProgress.selected)
+  const [timedOut, setTimedOut] = useState(initialProgress.timedOut)
+  const [remaining, setRemaining] = useState(initialProgress.remaining)
   const startRef = useRef(0)
 
-  const puzzle = DAILY_PUZZLES[index]
+  const puzzle = puzzles[index]
   const locked = selected !== null || timedOut
-  const isLast = index === DAILY_PUZZLES.length - 1
+  const isLast = index === puzzles.length - 1
+  const remainingSeconds = Math.ceil(remaining)
 
   // Runs only while the current puzzle is unanswered; locking cancels the frame and freezes the bar.
   useEffect(() => {
     if (locked) return
-    startRef.current = performance.now()
-    setRemaining(PUZZLE_SECONDS)
+    startRef.current = performance.now() - (PUZZLE_SECONDS - remaining) * 1000
     let frame = 0
     const tick = () => {
       const elapsed = (performance.now() - startRef.current) / 1000
       const left = Math.max(0, PUZZLE_SECONDS - elapsed)
       setRemaining(left)
       if (left <= 0) {
+        playGameSound('wrong', muted)
+        void recordPuzzleAnswer(puzzle.id, false, PUZZLE_SECONDS)
         setTimedOut(true)
         setResults((prev) => [...prev, { correct: false, seconds: PUZZLE_SECONDS }])
         return
@@ -44,13 +62,22 @@ export function PlayScreen({ onExit, onComplete }: PlayScreenProps) {
     }
     frame = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(frame)
-  }, [index, locked])
+  }, [index, locked, muted, puzzle.id])
+
+  useEffect(() => {
+    onProgress({ index, results, selected, timedOut, remaining: remainingSeconds })
+  }, [index, results, selected, timedOut, remainingSeconds, onProgress])
 
   function choose(optionIndex: number) {
     if (locked) return
     const seconds = Math.min(PUZZLE_SECONDS, (performance.now() - startRef.current) / 1000)
+    const isCorrect = optionIndex === puzzle.answerIndex
+    playGameSound('click', muted)
+    window.setTimeout(() => playGameSound(isCorrect ? 'correct' : 'wrong', muted), 45)
+    vibrateOnAnswer()
+    void recordPuzzleAnswer(puzzle.id, isCorrect, seconds)
     setSelected(optionIndex)
-    setResults((prev) => [...prev, { correct: optionIndex === puzzle.answerIndex, seconds }])
+    setResults((prev) => [...prev, { correct: isCorrect, seconds }])
   }
 
   function next() {
@@ -60,6 +87,7 @@ export function PlayScreen({ onExit, onComplete }: PlayScreenProps) {
     }
     setSelected(null)
     setTimedOut(false)
+    setRemaining(PUZZLE_SECONDS)
     setIndex((i) => i + 1)
   }
 
@@ -73,7 +101,7 @@ export function PlayScreen({ onExit, onComplete }: PlayScreenProps) {
       if (choice >= 0 && !locked) {
         e.preventDefault()
         choose(choice)
-      } else if (e.key === 'Enter' && locked && results.length > index) {
+      } else if ((e.key === 'Enter' || e.code === 'Space') && locked && results.length > index) {
         e.preventDefault()
         next()
       }
@@ -85,8 +113,8 @@ export function PlayScreen({ onExit, onComplete }: PlayScreenProps) {
   const fraction = remaining / PUZZLE_SECONDS
   const barColor =
     remaining <= 5 ? 'bg-destructive' : remaining <= 10 ? 'bg-warning' : 'bg-primary'
-  const textColor =
-    remaining <= 5 ? 'text-destructive' : remaining <= 10 ? 'text-warning' : 'text-foreground'
+  const textColor = remaining <= 10 ? 'text-warning' : 'text-foreground'
+  const pulseTimer = remaining > 0 && remaining <= 5 && !locked
 
   const correct = selected === puzzle.answerIndex
 
@@ -96,22 +124,29 @@ export function PlayScreen({ onExit, onComplete }: PlayScreenProps) {
         <span className="font-mono text-sm tabular-nums text-muted-foreground">
           <span className="text-foreground">{String(index + 1).padStart(2, '0')}</span>
           {' / '}
-          {String(DAILY_PUZZLES.length).padStart(2, '0')}
+          {String(puzzles.length).padStart(2, '0')}
         </span>
         <span
-          className={cn('font-mono text-sm tabular-nums transition-colors duration-500', textColor)}
+          className={cn(
+            'font-mono text-sm tabular-nums transition-colors duration-500',
+            textColor,
+            pulseTimer && 'animate-pulse',
+          )}
           aria-live="off"
         >
-          {Math.ceil(remaining).toString().padStart(2, '0')}s
+          {remainingSeconds.toString().padStart(2, '0')}s
         </span>
-        <button
-          type="button"
-          onClick={onExit}
-          className="-mr-2 flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-strong hover:text-foreground"
-          aria-label="Quit and return home"
-        >
-          <X className="size-4" aria-hidden="true" />
-        </button>
+        <div className="-mr-2 flex items-center gap-1">
+          <SoundToggle muted={muted} onToggle={onToggleMute} />
+          <button
+            type="button"
+            onClick={onExit}
+            className="flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-strong hover:text-foreground"
+            aria-label="Quit and return home"
+          >
+            <X className="size-4" aria-hidden="true" />
+          </button>
+        </div>
       </div>
 
       <div
@@ -120,7 +155,7 @@ export function PlayScreen({ onExit, onComplete }: PlayScreenProps) {
         aria-label="Time remaining"
         aria-valuemin={0}
         aria-valuemax={PUZZLE_SECONDS}
-        aria-valuenow={Math.ceil(remaining)}
+        aria-valuenow={remainingSeconds}
       >
         <div
           className={cn('h-full origin-left rounded-full transition-colors duration-500', barColor)}
@@ -192,7 +227,9 @@ export function PlayScreen({ onExit, onComplete }: PlayScreenProps) {
       {locked && results.length > index && (
         <FeedbackSheet
           status={timedOut && selected === null ? 'timeout' : correct ? 'correct' : 'wrong'}
-          takeaway={puzzle.takeaway}
+          puzzleId={puzzle.id}
+          aha={puzzle.aha}
+          seededStats={puzzle.seededStats}
           isLast={isLast}
           onNext={next}
         />
