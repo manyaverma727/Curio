@@ -1,0 +1,56 @@
+import { Flame } from 'lucide-react'
+
+type HeaderProps = {
+  streak: number
+  rating: number
+  onHome: () => void
+  onSignIn: () => void
+}
+
+export function LogoMark({ className = 'size-6' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+      <circle cx="12" cy="12" r="9.25" fill="none" stroke="currentColor" strokeWidth="1.5" />
+      <circle cx="15" cy="9" r="3" className="fill-primary" />
+    </svg>
+  )
+}
+
+export function Header({ streak, rating, onHome, onSignIn }: HeaderProps) {
+  return (
+    <header className="relative z-10 mx-auto flex h-16 w-full max-w-5xl items-center justify-between px-5 sm:px-8">
+      <button
+        type="button"
+        onClick={onHome}
+        className="flex items-center gap-2.5 rounded-lg text-foreground transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-4"
+        aria-label="Curio home"
+      >
+        <LogoMark />
+        <span className="text-lg font-semibold tracking-display">Curio</span>
+      </button>
+
+      <div className="flex items-center gap-2 sm:gap-3">
+        <div
+          className="flex h-9 items-center gap-3 rounded-full border border-hairline bg-surface px-3.5 text-sm"
+          aria-label={`Streak ${streak} days, rating ${rating}`}
+        >
+          <span className="flex items-center gap-1.5">
+            <Flame className="size-3.5 text-warning" aria-hidden="true" />
+            <span className="font-mono tabular-nums">{streak}</span>
+          </span>
+          <span className="h-3.5 w-px bg-hairline" aria-hidden="true" />
+          <span className="font-mono tabular-nums text-muted-foreground">
+            <span className="text-foreground">{rating}</span>
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={onSignIn}
+          className="h-9 rounded-full px-3.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-surface-strong hover:text-foreground active:scale-[0.98]"
+        >
+          Sign in
+        </button>
+      </div>
+    </header>
+  )
+}
