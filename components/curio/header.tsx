@@ -5,6 +5,7 @@ type HeaderProps = {
   rating: number
   onHome: () => void
   onSignIn: () => void
+  signedIn: boolean
 }
 
 export function LogoMark({ className = 'size-6' }: { className?: string }) {
@@ -16,7 +17,7 @@ export function LogoMark({ className = 'size-6' }: { className?: string }) {
   )
 }
 
-export function Header({ streak, rating, onHome, onSignIn }: HeaderProps) {
+export function Header({ streak, rating, onHome, onSignIn, signedIn }: HeaderProps) {
   return (
     <header className="relative z-10 mx-auto flex h-16 w-full max-w-5xl items-center justify-between px-5 sm:px-8">
       <button
@@ -48,7 +49,7 @@ export function Header({ streak, rating, onHome, onSignIn }: HeaderProps) {
           onClick={onSignIn}
           className="h-9 rounded-full px-3.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-surface-strong hover:text-foreground active:scale-[0.98]"
         >
-          Sign in
+          {signedIn ? 'Account' : 'Sign in'}
         </button>
       </div>
     </header>

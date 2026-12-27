@@ -13,6 +13,7 @@ type CompleteScreenProps = {
   streak: number
   onShare: (text: string) => void
   onSignIn: () => void
+  signedIn: boolean
   onHome: () => void
 }
 
@@ -46,6 +47,7 @@ export function CompleteScreen({
   streak,
   onShare,
   onSignIn,
+  signedIn,
   onHome,
 }: CompleteScreenProps) {
   const totalSeconds = results.reduce((sum, r) => sum + r.seconds, 0)
@@ -131,7 +133,7 @@ export function CompleteScreen({
             onClick={onSignIn}
             className="flex h-12 items-center justify-center rounded-full text-sm font-medium text-muted-foreground transition-colors hover:bg-surface-strong hover:text-foreground active:scale-[0.98]"
           >
-            Sign in to save your score
+            {signedIn ? 'Account' : 'Sign in to save your score'}
           </button>
           <button
             type="button"

@@ -6,6 +6,8 @@ import { Header } from './header'
 import { HomeScreen } from './home-screen'
 import { PlayScreen } from './play-screen'
 import { CompleteScreen } from './complete-screen'
+import { AuthDialog } from './auth-dialog'
+import { supabase } from '@/lib/supabase'
 
 type Screen = 'home' | 'play' | 'complete'
 
@@ -24,9 +26,31 @@ export function CurioApp() {
   const [delta, setDelta] = useState(0)
   const [streak, setStreak] = useState(6)
   const [toast, setToast] = useState<string | null>(null)
+  const [isAuthOpen, setIsAuthOpen] = useState(false)
+  const [userEmail, setUserEmail] = useState<string | null>(null)
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
 
   useEffect(() => () => clearTimeout(toastTimer.current), [])
+
+  useEffect(() => {
+    if (!supabase) return
+
+    let active = true
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUserEmail(session?.user.email ?? null)
+    })
+
+    supabase.auth.getSession().then(({ data }) => {
+      if (active) setUserEmail(data.session?.user.email ?? null)
+    }).catch(() => {
+      if (active) setUserEmail(null)
+    })
+
+    return () => {
+      active = false
+      subscription.unsubscribe()
+    }
+  }, [])
 
   function showToast(message: string) {
     clearTimeout(toastTimer.current)
@@ -53,7 +77,11 @@ export function CurioApp() {
     }
   }
 
-  const signIn = () => showToast('Demo mode — accounts coming soon')
+  const openAuth = () => setIsAuthOpen(true)
+
+  function handleAuthenticated(mode: 'sign-in' | 'sign-up') {
+    showToast(mode === 'sign-in' ? 'Signed in' : 'Account created')
+  }
 
   return (
     <div className="relative min-h-svh overflow-x-hidden">
@@ -65,7 +93,8 @@ export function CurioApp() {
             streak={streak}
             rating={rating}
             onHome={() => setScreen('home')}
-            onSignIn={signIn}
+            onSignIn={openAuth}
+            signedIn={userEmail !== null}
           />
         )}
 
@@ -76,6 +105,7 @@ export function CurioApp() {
               onPlay={() => setScreen('play')}
               onViewResult={() => setScreen('complete')}
               onFooterAction={showToast}
+              onAccount={openAuth}
             />
           )}
           {screen === 'play' && (
@@ -88,12 +118,20 @@ export function CurioApp() {
               delta={delta}
               streak={streak}
               onShare={handleShare}
-              onSignIn={signIn}
+              onSignIn={openAuth}
+              signedIn={userEmail !== null}
               onHome={() => setScreen('home')}
             />
           )}
         </main>
       </div>
+
+      <AuthDialog
+        open={isAuthOpen}
+        userEmail={userEmail}
+        onClose={() => setIsAuthOpen(false)}
+        onAuthenticated={handleAuthenticated}
+      />
 
       <div
         className="pointer-events-none fixed inset-x-0 top-5 z-50 flex justify-center px-5"

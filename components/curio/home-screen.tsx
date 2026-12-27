@@ -8,9 +8,10 @@ type HomeScreenProps = {
   onPlay: () => void
   onViewResult: () => void
   onFooterAction: (label: string) => void
+  onAccount: () => void
 }
 
-export function HomeScreen({ todayResults, onPlay, onViewResult, onFooterAction }: HomeScreenProps) {
+export function HomeScreen({ todayResults, onPlay, onViewResult, onFooterAction, onAccount }: HomeScreenProps) {
   const played = todayResults !== null
 
   return (
@@ -89,7 +90,7 @@ export function HomeScreen({ todayResults, onPlay, onViewResult, onFooterAction 
           </button>
           <button
             type="button"
-            onClick={() => onFooterAction('Profiles arrive with sign in')}
+            onClick={onAccount}
             className="transition-colors hover:text-foreground"
           >
             Profile
