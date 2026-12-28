@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Flame, Share2 } from 'lucide-react'
+import { ArrowLeft, Flame, Share2 } from 'lucide-react'
 import type { PuzzleResult } from '@/lib/curio-data'
 import { cn } from '@/lib/utils'
 import { LogoMark } from './header'
@@ -12,6 +12,8 @@ type CompleteScreenProps = {
   delta: number
   streak: number
   score: number
+  setId: string
+  challengeBeat: number | null
   onShare: (text: string) => void
   onSignIn: () => void
   signedIn: boolean
@@ -22,6 +24,44 @@ function formatTime(total: number) {
   const m = Math.floor(total / 60)
   const s = (total % 60).toFixed(1).padStart(4, '0')
   return `${m}:${s}`
+}
+
+function getPercentileLabel(score: number) {
+  if (score >= 2400) return 'Top 5% • Razor Sharp'
+  if (score >= 1900) return 'Top 15% • Sharp'
+  if (score >= 1400) return 'Top 35% • Solid'
+  return 'Top 60% • Warmup'
+}
+
+function formatCountdown(milliseconds: number) {
+  const secondsRemaining = Math.ceil(Math.max(0, milliseconds) / 1000)
+  const hours = Math.floor(secondsRemaining / 3600)
+  const minutes = Math.floor((secondsRemaining % 3600) / 60)
+  const seconds = secondsRemaining % 60
+  return [hours, minutes, seconds].map((value) => String(value).padStart(2, '0')).join(':')
+}
+
+function getMillisecondsToMidnight() {
+  const now = new Date()
+  const midnight = new Date(now)
+  midnight.setHours(24, 0, 0, 0)
+  return midnight.getTime() - now.getTime()
+}
+
+function useDailyCountdown() {
+  const [milliseconds, setMilliseconds] = useState(0)
+
+  useEffect(() => {
+    const updateCountdown = () => setMilliseconds(getMillisecondsToMidnight())
+    const initialUpdate = window.setTimeout(updateCountdown, 0)
+    const interval = window.setInterval(updateCountdown, 1000)
+    return () => {
+      window.clearTimeout(initialUpdate)
+      window.clearInterval(interval)
+    }
+  }, [])
+
+  return formatCountdown(milliseconds)
 }
 
 function useCountUp(target: number, durationMs = 900) {
@@ -47,6 +87,8 @@ export function CompleteScreen({
   delta,
   streak,
   score,
+  setId,
+  challengeBeat,
   onShare,
   onSignIn,
   signedIn,
@@ -56,12 +98,16 @@ export function CompleteScreen({
   const solved = results.filter((r) => r.correct).length
   const animatedDelta = useCountUp(delta)
   const animatedRating = rating - delta + animatedDelta
+  const percentileLabel = getPercentileLabel(score)
+  const countdown = useDailyCountdown()
+  const challengeDifference = challengeBeat === null ? null : score - challengeBeat
 
   const headline = solved === 3 ? 'Flawless.' : solved === 2 ? 'Nicely done.' : solved === 1 ? 'Good start.' : 'Tomorrow’s yours.'
 
   function share() {
     const grid = results.map((result) => (result.correct ? '🟦' : '⬛')).join('')
-    const text = `curio. #001 • ${score} pts\n⚡ ${grid}\nhttps://curioplay.vercel.app`
+    const challengeUrl = `https://curioplay.vercel.app/?beat=${score}&set=${encodeURIComponent(setId)}`
+    const text = `Curio #${setId} — I scored ${score} pts (${percentileLabel}). Can you beat it? ${challengeUrl}\n⚡ ${grid}`
     onShare(text)
   }
 
@@ -80,6 +126,26 @@ export function CompleteScreen({
           </div>
 
           <h1 className="mt-8 text-4xl font-semibold tracking-display">{headline}</h1>
+
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <span className="font-mono text-sm tabular-nums">{score} pts</span>
+            <span className="rounded-full border border-hairline bg-surface px-2.5 py-1 text-[10px] font-medium text-muted-foreground">
+              {percentileLabel}
+            </span>
+          </div>
+
+          {challengeDifference !== null && (
+            <p
+              className={cn(
+                'mt-3 text-sm',
+                challengeDifference > 0 ? 'text-primary' : 'text-muted-foreground',
+              )}
+            >
+              {challengeDifference > 0
+                ? `You beat the challenge by +${challengeDifference} pts`
+                : `Missed by ${Math.abs(challengeDifference)} pts — try again tomorrow.`}
+            </p>
+          )}
 
           <div className="mt-6 flex gap-2" aria-label={`${solved} of 3 solved`}>
             {results.map((r, i) => (
@@ -119,6 +185,13 @@ export function CompleteScreen({
               </dd>
             </div>
           </dl>
+
+          <p className="mt-5 border-t border-hairline pt-4 text-xs text-muted-foreground">
+            Next Daily 3 in{' '}
+            <span className="font-mono tabular-nums text-foreground" aria-live="off">
+              {countdown}
+            </span>
+          </p>
         </div>
 
         <div className="mt-6 flex animate-rise flex-col gap-2" style={{ animationDelay: '200ms' }}>
@@ -140,8 +213,9 @@ export function CompleteScreen({
           <button
             type="button"
             onClick={onHome}
-            className="mt-2 text-center text-xs text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
+            className="mt-2 flex items-center justify-center gap-1.5 text-center text-xs text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
           >
+            <ArrowLeft className="size-3.5" aria-hidden="true" />
             Back home
           </button>
         </div>

@@ -1,11 +1,11 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { X } from 'lucide-react'
+import { ArrowLeft, X } from 'lucide-react'
 import { PUZZLE_SECONDS, type Puzzle, type PuzzleResult, type SprintProgress } from '@/lib/curio-data'
 import { cn } from '@/lib/utils'
 import { FeedbackSheet } from './feedback-sheet'
-import { SoundToggle } from './header'
+import { LogoMark, SoundToggle } from './header'
 import { playGameSound, vibrateOnAnswer } from '@/lib/game-feedback'
 import { recordPuzzleAnswer } from '@/lib/puzzle-stats'
 
@@ -15,6 +15,7 @@ type PlayScreenProps = {
   puzzles: Puzzle[]
   initialProgress: SprintProgress
   muted: boolean
+  isExitConfirmOpen: boolean
   onToggleMute: () => void
   onProgress: (progress: SprintProgress) => void
   onExit: () => void
@@ -25,6 +26,7 @@ export function PlayScreen({
   puzzles,
   initialProgress,
   muted,
+  isExitConfirmOpen,
   onToggleMute,
   onProgress,
   onExit,
@@ -36,20 +38,22 @@ export function PlayScreen({
   const [timedOut, setTimedOut] = useState(initialProgress.timedOut)
   const [remaining, setRemaining] = useState(initialProgress.remaining)
   const startRef = useRef(0)
+  const remainingRef = useRef(initialProgress.remaining)
 
   const puzzle = puzzles[index]
   const locked = selected !== null || timedOut
   const isLast = index === puzzles.length - 1
   const remainingSeconds = Math.ceil(remaining)
 
-  // Runs only while the current puzzle is unanswered; locking cancels the frame and freezes the bar.
+  // Pause the clock while an answer is locked or the exit confirmation is open.
   useEffect(() => {
-    if (locked) return
-    startRef.current = performance.now() - (PUZZLE_SECONDS - remaining) * 1000
+    if (locked || isExitConfirmOpen) return
+    startRef.current = performance.now() - (PUZZLE_SECONDS - remainingRef.current) * 1000
     let frame = 0
     const tick = () => {
       const elapsed = (performance.now() - startRef.current) / 1000
       const left = Math.max(0, PUZZLE_SECONDS - elapsed)
+      remainingRef.current = left
       setRemaining(left)
       if (left <= 0) {
         playGameSound('wrong', muted)
@@ -62,7 +66,7 @@ export function PlayScreen({
     }
     frame = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(frame)
-  }, [index, locked, muted, puzzle.id])
+  }, [index, isExitConfirmOpen, locked, muted, puzzle.id])
 
   useEffect(() => {
     onProgress({ index, results, selected, timedOut, remaining: remainingSeconds })
@@ -87,6 +91,7 @@ export function PlayScreen({
     }
     setSelected(null)
     setTimedOut(false)
+    remainingRef.current = PUZZLE_SECONDS
     setRemaining(PUZZLE_SECONDS)
     setIndex((i) => i + 1)
   }
@@ -121,11 +126,30 @@ export function PlayScreen({
   return (
     <div className="mx-auto flex min-h-svh w-full max-w-3xl flex-col px-5 pb-48 pt-6 sm:px-8">
       <div className="flex items-center justify-between gap-4">
-        <span className="font-mono text-sm tabular-nums text-muted-foreground">
-          <span className="text-foreground">{String(index + 1).padStart(2, '0')}</span>
-          {' / '}
-          {String(puzzles.length).padStart(2, '0')}
-        </span>
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+          <button
+            type="button"
+            onClick={onExit}
+            className="flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-strong hover:text-foreground"
+            aria-label="Back to home"
+          >
+            <ArrowLeft className="size-4" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={onExit}
+            className="flex shrink-0 items-center gap-1.5 rounded-lg text-foreground transition-opacity hover:opacity-80"
+            aria-label="Curio home"
+          >
+            <LogoMark className="size-4" />
+            <span className="text-sm font-semibold tracking-display">Curio</span>
+          </button>
+          <span className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground">
+            <span className="text-foreground">{String(index + 1).padStart(2, '0')}</span>
+            {' / '}
+            {String(puzzles.length).padStart(2, '0')}
+          </span>
+        </div>
         <span
           className={cn(
             'font-mono text-sm tabular-nums transition-colors duration-500',
@@ -142,7 +166,7 @@ export function PlayScreen({
             type="button"
             onClick={onExit}
             className="flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-strong hover:text-foreground"
-            aria-label="Quit and return home"
+            aria-label="Quit sprint"
           >
             <X className="size-4" aria-hidden="true" />
           </button>

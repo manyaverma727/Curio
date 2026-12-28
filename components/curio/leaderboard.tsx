@@ -1,14 +1,25 @@
+import { ArrowLeft } from 'lucide-react'
 import { LEADERBOARD } from '@/lib/curio-data'
 import { cn } from '@/lib/utils'
 
-export function Leaderboard() {
+export function Leaderboard({ onHome }: { onHome: () => void }) {
   return (
     <div>
       <div className="flex items-baseline justify-between px-3 pb-4">
         <h2 id="leaderboard-heading" className="text-lg font-semibold tracking-display">
           Today&apos;s sharpest
         </h2>
-        <span className="font-mono text-xs text-muted-foreground">Resets 00:00</span>
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={onHome}
+            className="flex h-8 items-center gap-1 rounded-full px-2 text-xs text-muted-foreground transition-colors hover:bg-surface-strong hover:text-foreground"
+          >
+            <ArrowLeft className="size-3.5" aria-hidden="true" />
+            Home
+          </button>
+          <span className="font-mono text-xs text-muted-foreground">Resets 00:00</span>
+        </div>
       </div>
       <ol className="flex flex-col">
         {LEADERBOARD.map((entry, i) => (

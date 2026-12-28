@@ -13,11 +13,16 @@ const jetbrains = JetBrains_Mono({
 })
 
 export const metadata: Metadata = {
-  title: 'Curio — Three puzzles. One ticking clock.',
-  description:
-    'Curio is a calm, addictive daily puzzle. Three puzzles a day, thirty seconds each. Think fast. Play sharp.',
+  title: 'Curio — 3 Puzzles. 90 Seconds. Daily.',
+  description: 'Test your logic, quant, and game theory instincts in a sleek daily sprint. No login required.',
   generator: 'v0.app',
   manifest: '/manifest.json',
+  openGraph: {
+    title: 'Curio — 3 Puzzles. 90 Seconds. Daily.',
+    description: 'Test your logic, quant, and game theory instincts in a sleek daily sprint. No login required.',
+    siteName: 'Curio',
+    type: 'website',
+  },
   icons: {
     icon: [
       { url: '/icon-light-32x32.png', media: '(prefers-color-scheme: light)' },

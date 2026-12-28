@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowRight } from 'lucide-react'
+import { ArrowLeft, ArrowRight } from 'lucide-react'
 import type { ArchiveSet, PuzzleResult } from '@/lib/curio-data'
 import { Leaderboard } from './leaderboard'
 import { cn } from '@/lib/utils'
@@ -8,6 +8,8 @@ type HomeScreenProps = {
   todayResults: PuzzleResult[] | null
   dailyInProgress: boolean
   archiveSets: ArchiveSet[]
+  challengeBeat: number | null
+  challengeSetId: string | null
   onPlay: () => void
   onPlayArchive: (sprintId: string) => void
   onViewResult: () => void
@@ -19,6 +21,8 @@ export function HomeScreen({
   todayResults,
   dailyInProgress,
   archiveSets,
+  challengeBeat,
+  challengeSetId,
   onPlay,
   onPlayArchive,
   onViewResult,
@@ -27,6 +31,30 @@ export function HomeScreen({
 }: HomeScreenProps) {
   const played = todayResults !== null
   const [activeTab, setActiveTab] = useState<'daily' | 'archive'>('daily')
+  const challengeSet = archiveSets.find((set) => set.id === challengeSetId)
+  const isChallenged = challengeBeat !== null
+  const playChallengeSet = isChallenged && challengeSet !== undefined
+  const primaryAction = isChallenged && challengeSet
+    ? () => onPlayArchive(challengeSet.id)
+    : isChallenged || dailyInProgress
+      ? onPlay
+      : played
+        ? onViewResult
+        : onPlay
+  const primaryLabel = playChallengeSet
+    ? 'Play challenge set'
+    : isChallenged
+      ? 'Play Daily 3'
+      : dailyInProgress
+        ? 'Resume Daily 3'
+        : played
+          ? 'See your result'
+          : 'Play Daily 3'
+
+  function goToDailyHome() {
+    setActiveTab('daily')
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
 
   return (
     <div className="flex flex-col">
@@ -56,7 +84,7 @@ export function HomeScreen({
                 : 'text-muted-foreground hover:text-foreground',
             )}
           >
-            Archive
+            The Vault
           </button>
         </div>
 
@@ -83,13 +111,22 @@ export function HomeScreen({
               Three daily puzzles. One ticking clock.
             </p>
 
-            <div className="mt-10 animate-rise" style={{ animationDelay: '240ms' }}>
+            <div
+              className="mt-10 flex animate-rise flex-col items-center gap-3"
+              style={{ animationDelay: '240ms' }}
+            >
+              {challengeBeat !== null && (
+                <p className="rounded-2xl border border-hairline bg-surface px-4 py-3 text-sm text-muted-foreground">
+                  A friend scored <span className="font-mono tabular-nums text-foreground">{challengeBeat}</span>{' '}
+                  pts. Can you beat it?
+                </p>
+              )}
               <button
                 type="button"
-                onClick={dailyInProgress ? onPlay : played ? onViewResult : onPlay}
+                onClick={primaryAction}
                 className="group relative flex h-14 items-center gap-3 rounded-full bg-primary pl-8 pr-6 text-base font-semibold text-primary-foreground shadow-[0_0_0_1px_rgba(122,184,255,0.4),0_10px_40px_-8px_rgba(122,184,255,0.55)] transition-all duration-300 hover:shadow-[0_0_0_1px_rgba(122,184,255,0.6),0_14px_56px_-6px_rgba(122,184,255,0.75)] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-4"
               >
-                {dailyInProgress ? 'Resume Daily 3' : played ? 'See your result' : 'Play Daily 3'}
+                {primaryLabel}
                 <ArrowRight
                   className="size-4 transition-transform duration-300 group-hover:translate-x-1"
                   aria-hidden="true"
@@ -120,6 +157,14 @@ export function HomeScreen({
           </>
         ) : (
           <div className="w-full max-w-xl animate-rise text-left">
+            <button
+              type="button"
+              onClick={goToDailyHome}
+              className="mb-5 flex h-9 items-center gap-2 rounded-full px-3 text-sm text-muted-foreground transition-colors hover:bg-surface-strong hover:text-foreground"
+            >
+              <ArrowLeft className="size-4" aria-hidden="true" />
+              Home
+            </button>
             <div className="mb-6 text-center">
               <h1 className="text-3xl font-semibold tracking-display sm:text-4xl">Past sprints</h1>
               <p className="mt-2 text-sm text-muted-foreground">Pick a set and play at your pace.</p>
@@ -156,7 +201,7 @@ export function HomeScreen({
       </section>
 
       <section className="mx-auto w-full max-w-xl px-5 pb-24" aria-labelledby="leaderboard-heading">
-        <Leaderboard />
+        <Leaderboard onHome={goToDailyHome} />
       </section>
 
       <footer className="mx-auto flex w-full max-w-xl items-center justify-between px-5 pb-10 text-sm text-muted-foreground">

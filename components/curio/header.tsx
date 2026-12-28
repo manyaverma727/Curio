@@ -1,10 +1,12 @@
-import { Flame, Volume2, VolumeX } from 'lucide-react'
+import { Flame, UserRound, Volume2, VolumeX } from 'lucide-react'
 
 type HeaderProps = {
   streak: number
   rating: number
   onHome: () => void
   onSignIn: () => void
+  onProfile: () => void
+  username?: string | null
   signedIn: boolean
   muted: boolean
   onToggleMute: () => void
@@ -44,6 +46,8 @@ export function Header({
   rating,
   onHome,
   onSignIn,
+  onProfile,
+  username,
   signedIn,
   muted,
   onToggleMute,
@@ -75,13 +79,25 @@ export function Header({
           </span>
         </div>
         <SoundToggle muted={muted} onToggle={onToggleMute} />
-        <button
-          type="button"
-          onClick={onSignIn}
-          className="h-9 rounded-full px-3.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-surface-strong hover:text-foreground active:scale-[0.98]"
-        >
-          {signedIn ? 'Account' : 'Sign in'}
-        </button>
+        {signedIn ? (
+          <button
+            type="button"
+            onClick={onProfile}
+            aria-label={username ? `Open profile for @${username}` : 'Open profile'}
+            className="flex h-9 items-center gap-2 rounded-full px-3.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-surface-strong hover:text-foreground active:scale-[0.98]"
+          >
+            <UserRound className="size-4" aria-hidden="true" />
+            {username ? <span className="hidden sm:inline">@{username}</span> : null}
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={onSignIn}
+            className="h-9 rounded-full px-3.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-surface-strong hover:text-foreground active:scale-[0.98]"
+          >
+            Sign in
+          </button>
+        )}
       </div>
     </header>
   )

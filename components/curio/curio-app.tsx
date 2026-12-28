@@ -14,19 +14,27 @@ import {
   type SprintProgress,
 } from '@/lib/curio-data'
 import { supabase } from '@/lib/supabase'
+import { fetchUserProfile, type UserProfile } from '@/lib/profile-service'
 import { Header } from './header'
 import { HomeScreen } from './home-screen'
 import { PlayScreen } from './play-screen'
 import { CompleteScreen } from './complete-screen'
 import { AuthDialog } from './auth-dialog'
+import { ExitConfirmDialog } from './exit-confirm-dialog'
+import { ProfileScreen } from './profile-screen'
 
-type Screen = 'home' | 'play' | 'complete'
+type Screen = 'home' | 'play' | 'complete' | 'profile'
 type CompleteState = {
   sprintId: string
   results: PuzzleResult[]
   score: number
   streak: number
 }
+type Challenge = {
+  beat: number
+  setId: string | null
+}
+type ProfileRecord = { userId: string; profile: UserProfile | null }
 
 const GUEST_STATE_KEY = 'curio.guest-state.v1'
 const SOUND_MUTED_KEY = 'curio.sound-muted'
@@ -110,11 +118,16 @@ export function CurioApp() {
   const [screen, setScreen] = useState<Screen>('home')
   const [guestState, setGuestState] = useState<GuestState>(DEFAULT_GUEST_STATE)
   const [completion, setCompletion] = useState<CompleteState | null>(null)
+  const [challenge, setChallenge] = useState<Challenge | null>(null)
   const [toast, setToast] = useState<string | null>(null)
   const [isAuthOpen, setIsAuthOpen] = useState(false)
+  const [isExitConfirmOpen, setIsExitConfirmOpen] = useState(false)
   const [session, setSession] = useState<Session | null>(null)
+  const [profileRecord, setProfileRecord] = useState<ProfileRecord | null>(null)
   const [muted, setMuted] = useState(false)
   const [storageReady, setStorageReady] = useState(false)
+  const [authDialogKey, setAuthDialogKey] = useState(0)
+  const [homeViewKey, setHomeViewKey] = useState(0)
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const syncingRuns = useRef(false)
 
@@ -124,8 +137,34 @@ export function CurioApp() {
     toastTimer.current = setTimeout(() => setToast(null), 2200)
   }
 
+  function requestHome() {
+    const dailySprintIsActive =
+      screen === 'play' && guestState.activeSprint?.sprintId === DAILY_SPRINT_ID
+    if (dailySprintIsActive) {
+      setIsExitConfirmOpen(true)
+      return
+    }
+
+    setScreen('home')
+    setHomeViewKey((key) => key + 1)
+    window.scrollTo({ top: 0 })
+  }
+
+  function leaveDailySprint() {
+    setGuestState((current) =>
+      current.activeSprint?.sprintId === DAILY_SPRINT_ID
+        ? { ...current, activeSprint: null }
+        : current,
+    )
+    setIsExitConfirmOpen(false)
+    setScreen('home')
+    setHomeViewKey((key) => key + 1)
+    window.scrollTo({ top: 0 })
+  }
+
   useEffect(() => () => clearTimeout(toastTimer.current), [])
 
+  /* eslint-disable react-hooks/set-state-in-effect -- Browser-only state must hydrate after SSR. */
   useEffect(() => {
     const restoredState = restoreGuestState()
     setGuestState(restoredState)
@@ -136,6 +175,22 @@ export function CurioApp() {
     }
     if (restoredState.activeSprint) setScreen('play')
     setStorageReady(true)
+  }, [])
+  /* eslint-enable react-hooks/set-state-in-effect */
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const rawBeat = params.get('beat')
+    if (rawBeat === null) return
+
+    const beat = Number(rawBeat)
+    if (!Number.isSafeInteger(beat) || beat < 0) return
+
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- The URL is only available in the browser after hydration.
+    setChallenge({
+      beat,
+      setId: params.get('set')?.trim() || null,
+    })
   }, [])
 
   useEffect(() => {
@@ -152,6 +207,7 @@ export function CurioApp() {
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       setSession(nextSession)
+      if (!nextSession) setScreen((current) => current === 'profile' ? 'home' : current)
     })
 
     supabase.auth.getSession().then(({ data }) => setSession(data.session)).catch(() => setSession(null))
@@ -159,6 +215,29 @@ export function CurioApp() {
   }, [])
 
   const userId = session?.user.id
+  useEffect(() => {
+    if (!userId) return
+
+    let active = true
+    fetchUserProfile(userId)
+      .then((profile) => {
+        if (active) setProfileRecord({ userId, profile })
+      })
+      .catch(() => {
+        if (active) setProfileRecord({ userId, profile: null })
+      })
+
+    return () => {
+      active = false
+    }
+  }, [userId])
+
+  const activeUserProfile = userId && profileRecord?.userId === userId ? profileRecord.profile : null
+  const userMetadata = session?.user.user_metadata
+  const fallbackProfileName = typeof userMetadata?.full_name === 'string' ? userMetadata.full_name : ''
+  const fallbackProfileUsername = typeof userMetadata?.username === 'string'
+    ? userMetadata.username
+    : session?.user.email?.split('@')[0] ?? ''
   useEffect(() => {
     const client = supabase
     if (!storageReady || !userId || syncingRuns.current) return
@@ -318,9 +397,25 @@ export function CurioApp() {
     }
   }
 
-  const openAuth = () => setIsAuthOpen(true)
+  function openAuth() {
+    setAuthDialogKey((key) => key + 1)
+    setIsAuthOpen(true)
+  }
   const activeSprint = guestState.activeSprint
   const activePuzzles = activeSprint ? getSprintPuzzles(activeSprint.sprintId) : null
+  const hasActiveDailySprint = screen === 'play' && activeSprint?.sprintId === DAILY_SPRINT_ID
+
+  useEffect(() => {
+    if (!hasActiveDailySprint) return
+
+    function warnBeforeLeaving(event: BeforeUnloadEvent) {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+
+    window.addEventListener('beforeunload', warnBeforeLeaving)
+    return () => window.removeEventListener('beforeunload', warnBeforeLeaving)
+  }, [hasActiveDailySprint])
 
   function handleAuthenticated(mode: 'sign-in' | 'sign-up') {
     showToast(mode === 'sign-in' ? 'Signed in' : 'Account created')
@@ -335,8 +430,10 @@ export function CurioApp() {
           <Header
             streak={guestState.streak}
             rating={guestState.rating}
-            onHome={() => setScreen('home')}
+            onHome={requestHome}
             onSignIn={openAuth}
+            onProfile={() => setScreen('profile')}
+            username={activeUserProfile?.username ?? fallbackProfileUsername}
             signedIn={session !== null}
             muted={muted}
             onToggleMute={toggleMute}
@@ -344,11 +441,14 @@ export function CurioApp() {
         )}
 
         <main>
-          {screen === 'home' && (
+          {(screen === 'home' || (screen === 'profile' && !session)) && (
             <HomeScreen
+              key={homeViewKey}
               todayResults={guestState.dailyResults}
               dailyInProgress={activeSprint?.sprintId === DAILY_SPRINT_ID}
               archiveSets={ARCHIVE_SETS}
+              challengeBeat={challenge?.beat ?? null}
+              challengeSetId={challenge?.setId ?? null}
               onPlay={() => startSprint(DAILY_SPRINT_ID)}
               onPlayArchive={startSprint}
               onViewResult={viewDailyResult}
@@ -362,9 +462,10 @@ export function CurioApp() {
               puzzles={activePuzzles}
               initialProgress={activeSprint}
               muted={muted}
+              isExitConfirmOpen={isExitConfirmOpen}
               onToggleMute={toggleMute}
               onProgress={handleProgress}
-              onExit={() => setScreen('home')}
+              onExit={requestHome}
               onComplete={handleComplete}
             />
           )}
@@ -375,16 +476,33 @@ export function CurioApp() {
               delta={completion.sprintId === DAILY_SPRINT_ID ? ratingDelta(completion.results) : 0}
               streak={completion.streak}
               score={completion.score}
+              setId={completion.sprintId}
+              challengeBeat={challenge?.beat ?? null}
               onShare={handleShare}
               onSignIn={openAuth}
               signedIn={session !== null}
-              onHome={() => setScreen('home')}
+              onHome={requestHome}
+            />
+          )}
+          {screen === 'profile' && session && (
+            <ProfileScreen
+              key={session.user.id}
+              userId={session.user.id}
+              email={session.user.email ?? ''}
+              profile={activeUserProfile}
+              fallbackName={fallbackProfileName}
+              fallbackUsername={fallbackProfileUsername}
+              currentStreak={guestState.streak}
+              savedRuns={guestState.savedRuns}
+              onBack={requestHome}
+              onProfileUpdated={(profile) => setProfileRecord({ userId: session.user.id, profile })}
             />
           )}
         </main>
       </div>
 
       <AuthDialog
+        key={authDialogKey}
         open={isAuthOpen}
         userEmail={session?.user.email ?? null}
         onClose={() => setIsAuthOpen(false)}
@@ -405,6 +523,12 @@ export function CurioApp() {
           </div>
         )}
       </div>
+
+      <ExitConfirmDialog
+        open={isExitConfirmOpen}
+        onKeepPlaying={() => setIsExitConfirmOpen(false)}
+        onLeave={leaveDailySprint}
+      />
     </div>
   )
 }

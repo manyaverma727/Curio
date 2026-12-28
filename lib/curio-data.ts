@@ -281,6 +281,7 @@ export const LEADERBOARD: LeaderboardEntry[] = [
 export function scoreSprint(results: PuzzleResult[]) {
   return results.reduce((score, result) => {
     if (!result.correct) return score
-    return score + 100 + Math.round((PUZZLE_SECONDS - result.seconds) * 2)
-  }, 0)
+    const speedBonus = Math.round((PUZZLE_SECONDS - result.seconds) * 7)
+    return score + 300 + speedBonus
+  }, 1000)
 }
